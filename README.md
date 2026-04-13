@@ -2,7 +2,19 @@
 
 Automated YouTube Shorts generation and publishing pipeline. Zero-cost video production using local AI and free-tier APIs.
 
-> Built by [Valentin Ayesa](https://github.com/Valen18) | [VA360.pro](https://va360.pro) | [VA360 Academy](https://va360.academy)
+> Extended and customized by [Valentin Ayesa](https://github.com/Valen18) | [VA360.pro](https://va360.pro) | [VA360 Academy](https://va360.academy)
+
+### Based on
+
+This project is a **fork/extension** of [MoneyPrinterV2](https://github.com/FujiwaraChoki/MoneyPrinterV2) by [@FujiwaraChoki](https://github.com/FujiwaraChoki). The original repo provides the core CLI for automated video generation. This version adds:
+
+- **Web dashboard** (Flask) for multi-channel management
+- **Scheduler** for fully autonomous generation and publishing
+- **Custom pipeline** with Gemini images, Kie.ai animation, Edge TTS, and Faster-Whisper subtitles
+- **Multi-channel YouTube publishing** via Selenium
+- **Stats scraping** from YouTube Studio
+
+All credit for the original concept and base code goes to the original author.
 
 ---
 
