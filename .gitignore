@@ -48,8 +48,10 @@ video_progress_*.json
 pipeline/test_*
 pipeline/output/
 
-# Large video assets
+# Large video/media assets
 shapes/
+pipeline/overlays/
+pipeline/music/
 
 # Temp files
 *.tmp
