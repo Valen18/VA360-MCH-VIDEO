@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Dashboard{% endblock %} — MoneyMachine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: { 900: '#0a0a0a', 800: '#111111', 700: '#1a1a1a', 600: '#222222', 500: '#333333' },
+                        brand: { 500: '#6D28D9', 600: '#5B21B6', 400: '#8B5CF6', 700: '#4C1D95' },
+                        gold: { 400: '#FFFF00', 500: '#FFD700' },
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .glass { background: rgba(17,17,17,0.8); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.05); }
+        .card-hover { transition: all 0.3s ease; }
+        .card-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(109,40,217,0.15); }
+        .glow { box-shadow: 0 0 20px rgba(109,40,217,0.3); }
+        .stat-card { background: linear-gradient(135deg, #111 0%, #1a1a1a 100%); }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0a0a0a; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+    </style>
+</head>
+<body class="bg-dark-900 text-gray-200 min-h-screen">
+    <!-- Sidebar -->
+    <div class="flex">
+        <aside class="w-64 min-h-screen glass fixed left-0 top-0 z-40 flex flex-col">
+            <div class="p-6 border-b border-white/5">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center font-black text-white text-lg">M</div>
+                    <div>
+                        <h1 class="font-bold text-white text-sm">MoneyMachine</h1>
+                        <p class="text-[10px] text-gray-500 tracking-widest uppercase">Video Pipeline Engine</p>
+                    </div>
+                </div>
+            </div>
+            <nav class="flex-1 p-4 space-y-1">
+                <a href="/" class="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-white/5 transition-colors {% if request.path == '/' %}bg-white/5 text-white{% else %}text-gray-400{% endif %}">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                    <span class="text-sm">Dashboard</span>
+                </a>
+                <a href="/reporting" class="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-white/5 transition-colors {% if request.path == '/reporting' %}bg-white/5 text-white{% else %}text-gray-400{% endif %}">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                    <span class="text-sm">Reporting</span>
+                </a>
+                <a href="/trends" class="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-white/5 transition-colors {% if request.path == '/trends' %}bg-white/5 text-white{% else %}text-gray-400{% endif %}">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+                    <span class="text-sm">Trend Detector</span>
+                </a>
+                <div class="pt-4 pb-2">
+                    <p class="text-[10px] text-gray-600 tracking-widest uppercase px-3">Channels</p>
+                </div>
+                {% for ch in sidebar_channels|default([]) %}
+                <a href="/channel/{{ ch.id }}" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/5 transition-colors text-gray-400 hover:text-white">
+                    <div class="w-6 h-6 rounded bg-brand-500/30 flex items-center justify-center text-[10px] font-bold text-brand-400">{{ ch.name[0] }}</div>
+                    <span class="text-sm truncate">{{ ch.name }}</span>
+                </a>
+                {% endfor %}
+                <a href="/channel/new" class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/5 transition-colors text-gray-600 hover:text-gray-400">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    <span class="text-sm">New Channel</span>
+                </a>
+            </nav>
+            <div class="p-4 border-t border-white/5">
+                <div class="text-[10px] text-gray-600 text-center">v1.0 — Automate. Generate. Monetize.</div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="ml-64 flex-1 p-8 min-h-screen">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <script>
+        async function apiPost(url, data = {}) {
+            const resp = await fetch(url, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            return resp.json();
+        }
+
+        function showToast(msg, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `fixed bottom-6 right-6 px-5 py-3 rounded-lg text-sm font-medium z-50 transition-all duration-500 ${type === 'success' ? 'bg-green-600' : 'bg-red-600'} text-white shadow-lg`;
+            toast.textContent = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 500); }, 3000);
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

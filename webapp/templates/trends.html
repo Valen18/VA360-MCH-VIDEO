@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block title %}Trend Detector{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto">
+    <!-- Header -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-black text-white">Trend Detector</h1>
+        <p class="text-gray-500 text-sm mt-1">Live trending topics from YouTube Shorts — generate ideas instantly</p>
+    </div>
+
+    <!-- Channel selector + Refresh -->
+    <div class="glass rounded-xl p-5 mb-6">
+        <div class="flex items-center gap-4 flex-wrap">
+            <div class="flex-1 min-w-48">
+                <label class="text-[10px] text-gray-500 uppercase tracking-wider block mb-1">Channel for idea generation</label>
+                <select id="channelSelect" class="w-full bg-dark-700 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-brand-500">
+                    {% for ch in channels %}
+                    <option value="{{ ch.id }}">{{ ch.name }} — {{ ch.niche }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="flex gap-3 items-end">
+                <button onclick="fetchTrends()" id="refreshBtn"
+                        class="px-5 py-2 bg-brand-600 hover:bg-brand-500 text-white text-sm font-medium rounded-lg transition-colors flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    Fetch Trends
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status banner -->
+    <div id="statusBanner" class="hidden mb-4 px-4 py-3 rounded-lg text-sm font-medium"></div>
+
+    <!-- Loading state -->
+    <div id="loadingState" class="hidden glass rounded-xl p-12 text-center">
+        <div class="w-10 h-10 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+        <p class="text-gray-400 text-sm">Fetching YouTube Shorts trends...</p>
+    </div>
+
+    <!-- Trends grid -->
+    <div id="trendsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4 hidden">
+        <!-- Populated by JS -->
+    </div>
+
+    <!-- Empty state -->
+    <div id="emptyState" class="glass rounded-xl p-12 text-center">
+        <svg class="w-12 h-12 text-gray-700 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+        </svg>
+        <h3 class="text-gray-500 font-medium mb-2">No trends loaded</h3>
+        <p class="text-gray-600 text-sm">Click "Fetch Trends" to scrape current YouTube Shorts trending topics</p>
+        <button onclick="fetchTrends()" class="mt-4 px-5 py-2 bg-brand-600 hover:bg-brand-500 text-white text-sm font-medium rounded-lg transition-colors">
+            Fetch Trends Now
+        </button>
+    </div>
+
+    <!-- Generated ideas log -->
+    <div id="ideasLog" class="mt-6 space-y-3 hidden">
+        <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider">Generated Ideas</h3>
+        <div id="ideasList" class="space-y-2"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const trendsGrid = document.getElementById('trendsGrid');
+    const loadingState = document.getElementById('loadingState');
+    const emptyState = document.getElementById('emptyState');
+    const statusBanner = document.getElementById('statusBanner');
+    const ideasLog = document.getElementById('ideasLog');
+    const ideasList = document.getElementById('ideasList');
+
+    function showStatus(msg, type = 'success') {
+        statusBanner.className = `mb-4 px-4 py-3 rounded-lg text-sm font-medium ${type === 'success' ? 'bg-green-900/30 border border-green-500/30 text-green-400' : 'bg-red-900/30 border border-red-500/30 text-red-400'}`;
+        statusBanner.textContent = msg;
+        statusBanner.classList.remove('hidden');
+        setTimeout(() => statusBanner.classList.add('hidden'), 5000);
+    }
+
+    async function fetchTrends() {
+        const btn = document.getElementById('refreshBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<div class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Fetching...';
+
+        loadingState.classList.remove('hidden');
+        emptyState.classList.add('hidden');
+        trendsGrid.classList.add('hidden');
+
+        try {
+            const resp = await fetch('/api/trends');
+            const data = await resp.json();
+
+            loadingState.classList.add('hidden');
+
+            if (data.error && (!data.trends || data.trends.length === 0)) {
+                showStatus('Error: ' + data.error, 'error');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            const trends = data.trends || [];
+            if (trends.length === 0) {
+                showStatus('No trends found — YouTube may have blocked the request', 'error');
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            renderTrends(trends);
+            showStatus(`Loaded ${trends.length} trending topics from YouTube Shorts`);
+        } catch(e) {
+            loadingState.classList.add('hidden');
+            emptyState.classList.remove('hidden');
+            showStatus('Network error: ' + e.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg> Fetch Trends`;
+        }
+    }
+
+    function renderTrends(trends) {
+        trendsGrid.innerHTML = trends.map((trend, idx) => `
+            <div class="glass rounded-xl p-5 card-hover border border-white/5">
+                <div class="flex items-start gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-brand-500/20 text-brand-400 flex items-center justify-center text-xs font-black flex-shrink-0">
+                        ${idx + 1}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm text-white font-medium leading-snug line-clamp-3">${escapeHtml(trend)}</p>
+                        <div class="flex gap-2 mt-3">
+                            <button onclick="generateIdeaFromTrend(${JSON.stringify(trend)}, this)"
+                                    class="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white text-xs font-medium rounded-lg transition-colors flex items-center gap-1.5">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.347.347a3.75 3.75 0 00-1.098 2.65H9.108a3.75 3.75 0 00-1.098-2.65l-.347-.347z"/>
+                                </svg>
+                                Generate Idea
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+
+        trendsGrid.classList.remove('hidden');
+    }
+
+    async function generateIdeaFromTrend(trend, btn) {
+        const channelId = document.getElementById('channelSelect').value;
+        if (!channelId) {
+            showStatus('Please select a channel first', 'error');
+            return;
+        }
+
+        const originalContent = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<div class="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Generating...';
+
+        try {
+            const resp = await fetch('/api/trends/generate-idea', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ trend, channel_id: parseInt(channelId) })
+            });
+            const data = await resp.json();
+
+            if (data.ok) {
+                showStatus('Idea created: "' + data.idea.substring(0, 60) + '..."');
+
+                // Show in ideas log
+                ideasLog.classList.remove('hidden');
+                const ideaEl = document.createElement('div');
+                ideaEl.className = 'bg-dark-800 border border-brand-500/20 rounded-lg p-4 flex items-start gap-3';
+                ideaEl.innerHTML = `
+                    <div class="w-2 h-2 rounded-full bg-brand-500 mt-1.5 flex-shrink-0"></div>
+                    <div class="flex-1">
+                        <p class="text-sm text-white">${escapeHtml(data.idea)}</p>
+                        <p class="text-[10px] text-gray-500 mt-1">Trend: "${escapeHtml(trend.substring(0, 50))}"</p>
+                    </div>
+                    <a href="/video/${data.video_id}" class="flex-shrink-0 px-2.5 py-1 text-xs text-brand-400 border border-brand-500/30 rounded hover:bg-brand-500/10 transition-colors">
+                        View
+                    </a>
+                `;
+                ideasList.prepend(ideaEl);
+
+                btn.innerHTML = '<svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg> Created!';
+                btn.classList.remove('bg-brand-600', 'hover:bg-brand-500');
+                btn.classList.add('bg-green-700');
+            } else {
+                showStatus(data.error || 'Error generating idea', 'error');
+                btn.innerHTML = originalContent;
+                btn.disabled = false;
+            }
+        } catch(e) {
+            showStatus('Error: ' + e.message, 'error');
+            btn.innerHTML = originalContent;
+            btn.disabled = false;
+        }
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.appendChild(document.createTextNode(str));
+        return div.innerHTML;
+    }
+</script>
+{% endblock %}

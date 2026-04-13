@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.venv/
+*.egg-info/
+
+# Environment & secrets
+.env
+.env.local
+.env.production
+config.json
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Project data
+.mp/
+Songs/
+output/
+*.exe
+
+# External repos (have their own git history)
+Wan2GP/
+MoneyPrinterV2/
+
+# Batch scripts (contain local paths)
+start_moneymachine.bat
+stop_moneymachine.bat
+install_task.bat
+
+# Database & state files
+*.db
+scheduler_log.json
+scheduler_state.json
+video_progress_*.json
+
+# Media test files
+pipeline/test_*
+pipeline/output/
+
+# Large video assets
+shapes/
+
+# Temp files
+*.tmp
+*.log

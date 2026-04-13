@@ -1,0 +1,431 @@
+{% extends "base.html" %}
+{% block title %}{{ video.topic[:40] }}{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto">
+    <!-- Breadcrumb -->
+    <div class="text-xs text-gray-600 mb-6">
+        <a href="/channel/{{ video.channel.id }}" class="hover:text-gray-400">{{ video.channel.name }}</a>
+        <span class="mx-2">/</span>
+        <span class="text-gray-400">Video #{{ video.id }}</span>
+    </div>
+
+    <div class="grid grid-cols-3 gap-6">
+        <!-- Left: Video Info -->
+        <div class="col-span-2 space-y-6">
+            <!-- Header Card -->
+            <div class="glass rounded-xl p-6">
+                <div class="flex items-start justify-between mb-4">
+                    <div>
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase {{ video.status_badge }} text-white">{{ video.status }}</span>
+                        <h1 class="text-xl font-bold text-white mt-3">{{ video.topic }}</h1>
+                        {% if video.title %}
+                        <p class="text-sm text-gray-400 mt-1">{{ video.title }}</p>
+                        {% endif %}
+                    </div>
+                    <div class="flex gap-2">
+                        {% if video.status == 'idea' %}
+                        <button onclick="generateVideo({{ video.id }})" class="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white text-sm font-medium rounded-lg transition-colors">Generate</button>
+                        {% elif video.status == 'ready' %}
+                        <button onclick="publishVideo({{ video.id }})" class="px-4 py-2 bg-green-600 hover:bg-green-500 text-white text-sm font-medium rounded-lg transition-colors">Publish</button>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if video.description %}
+                <div class="border-t border-white/5 pt-4 mt-4">
+                    <p class="text-[11px] text-gray-500 uppercase tracking-wider mb-2">Description (copy for YouTube)</p>
+                    <p class="text-sm text-gray-300 leading-relaxed">{{ video.description }}</p>
+                </div>
+                {% endif %}
+
+                {% if video.video_url %}
+                <div class="border-t border-white/5 pt-4 mt-4">
+                    <p class="text-[11px] text-gray-500 uppercase tracking-wider mb-2">YouTube URL</p>
+                    <a href="{{ video.video_url }}" target="_blank" class="text-sm text-brand-400 hover:text-brand-300 break-all">{{ video.video_url }}</a>
+                </div>
+                {% endif %}
+
+                <div class="flex gap-6 mt-4 text-xs text-gray-500">
+                    <span>Created: {{ video.created_at.strftime('%b %d, %Y %H:%M') }}</span>
+                    {% if video.duration_seconds %}
+                    <span>Duration: {{ video.duration_seconds|int }}s</span>
+                    {% endif %}
+                    {% if video.publish_date %}
+                    <span>Published: {{ video.publish_date.strftime('%b %d, %Y') }}</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Generation Progress -->
+            {% if video.status == 'generating' %}
+            <div class="glass rounded-xl p-6" id="progressPanel">
+                <h3 class="text-sm font-bold text-white mb-4">Generation Progress</h3>
+                <div class="space-y-2" id="progressSteps">
+                    {% set pipeline_steps = [
+                        ('script', 'Script', 'LLM generating structured script'),
+                        ('images', 'Images', 'Gemini generating visuals'),
+                        ('animation', 'Animation', 'Ken Burns / Wan 2.2'),
+                        ('audio', 'Voice', 'Edge TTS narration'),
+                        ('subtitles', 'Subtitles', 'Whisper word-level'),
+                        ('compose', 'Compose', 'Final video assembly'),
+                    ] %}
+                    {% for key, name, desc in pipeline_steps %}
+                    <div class="flex items-center gap-3 py-2" id="step-{{ key }}">
+                        <div class="w-7 h-7 rounded-full border-2 border-gray-700 flex items-center justify-center text-[10px] font-bold text-gray-600 step-circle">{{ loop.index }}</div>
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-medium text-gray-500 step-name">{{ name }}</span>
+                                <span class="text-[10px] text-gray-700">{{ desc }}</span>
+                            </div>
+                            <div class="w-full bg-dark-800 rounded-full h-1 mt-1">
+                                <div class="bg-gray-700 h-1 rounded-full step-bar" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <p class="text-[10px] text-gray-600 mt-3" id="progressDetail">Waiting for pipeline to start...</p>
+
+                <!-- Generated images preview -->
+                <div class="mt-4 border-t border-white/5 pt-4">
+                    <p class="text-[10px] text-gray-500 uppercase tracking-wider mb-2">Generated Images</p>
+                    <div class="flex gap-2 flex-wrap" id="imagePreview">
+                        <p class="text-[10px] text-gray-600">Images will appear here as they're generated...</p>
+                    </div>
+                </div>
+
+                <!-- Stuck detection -->
+                <div id="stuckWarning" class="hidden mt-3 bg-red-900/20 border border-red-500/30 rounded-lg p-3">
+                    <p class="text-xs text-red-400 font-medium">This video appears to be stuck.</p>
+                    <p class="text-[10px] text-gray-500 mt-1">No progress for over 10 minutes. You can reset it to retry.</p>
+                    <button onclick="resetVideo()" class="mt-2 px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white text-xs rounded">Reset to Idea</button>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- A/B Title Testing -->
+            {% if alt_titles %}
+            <div class="glass rounded-xl p-6">
+                <h3 class="text-sm font-bold text-white mb-4">A/B Title Testing</h3>
+                <div class="space-y-3">
+                    <!-- Current title -->
+                    <div class="bg-brand-500/10 border border-brand-500/30 rounded-lg p-3 flex items-center justify-between">
+                        <div>
+                            <span class="text-[10px] font-bold text-brand-400 uppercase tracking-wider">Current Title</span>
+                            <p class="text-sm text-white mt-0.5" id="currentTitleDisplay">{{ video.title or video.topic }}</p>
+                        </div>
+                        <span class="text-[10px] text-green-400 font-bold px-2 py-1 bg-green-900/30 rounded">Active</span>
+                    </div>
+                    <!-- Alternative titles -->
+                    {% for alt in alt_titles %}
+                    <div class="bg-dark-800 border border-white/5 rounded-lg p-3 flex items-center justify-between gap-3">
+                        <p class="text-sm text-gray-300 flex-1">{{ alt }}</p>
+                        <button onclick="switchTitle({{ video.id }}, {{ alt|tojson }})"
+                                class="flex-shrink-0 px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white text-xs font-medium rounded-lg transition-colors">
+                            Use this
+                        </button>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Video Preview -->
+            {% if video.video_path %}
+            <div class="glass rounded-xl p-6">
+                <h3 class="text-sm font-bold text-white mb-3">Video Preview</h3>
+                {% if video.thumbnail_path %}
+                <div class="mb-4">
+                    <p class="text-[10px] text-gray-500 uppercase tracking-wider mb-2">Thumbnail</p>
+                    <img src="/thumbnail/{{ video.id }}" alt="Thumbnail"
+                         class="rounded-lg border border-white/10 max-w-xs w-full object-cover">
+                </div>
+                {% endif %}
+                <div class="bg-black rounded-lg overflow-hidden max-w-xs mx-auto" style="aspect-ratio: 9/16;">
+                    <video controls class="w-full h-full object-contain">
+                        <source src="/video-file/{{ video.id }}" type="video/mp4">
+                    </video>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Promotional Tweets -->
+            {% if video.status in ['ready', 'published'] %}
+            <div class="glass rounded-xl p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-sm font-bold text-white">Promotional Tweets</h3>
+                    <button onclick="generateTweets({{ video.id }})" id="tweetGenBtn"
+                            class="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium rounded-lg transition-colors">
+                        {% if tweets %}Regenerate{% else %}Generate Tweets{% endif %}
+                    </button>
+                </div>
+                <div id="tweetsContainer" class="space-y-3">
+                    {% if tweets %}
+                        {% for tweet in tweets %}
+                        <div class="bg-dark-800 border border-white/5 rounded-lg p-4">
+                            <p class="text-sm text-gray-200 leading-relaxed">{{ tweet }}</p>
+                            <div class="flex items-center justify-between mt-3">
+                                <span class="text-[10px] text-gray-600">{{ tweet|length }} chars</span>
+                                <button onclick="copyTweet(this, {{ tweet|tojson }})"
+                                        class="px-3 py-1 bg-dark-600 hover:bg-dark-500 text-gray-300 text-xs rounded-lg transition-colors border border-white/10">
+                                    Copy
+                                </button>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-gray-600 text-sm text-center py-6">Click "Generate Tweets" to create promotional content</p>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Script Breakdown -->
+            {% if script %}
+            <div class="glass rounded-xl p-6">
+                <h3 class="text-sm font-bold text-white mb-4">Script Breakdown</h3>
+                <div class="space-y-3">
+                    {% for scene in script.get('scenes', []) %}
+                    <div class="bg-dark-800 rounded-lg p-4 border border-white/5">
+                        <div class="flex items-center gap-3 mb-2">
+                            <span class="text-[10px] font-bold text-gray-500">SCENE {{ scene.id }}</span>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-medium {{ 'bg-purple-600/20 text-purple-400' if scene.type == 'animated' else 'bg-cyan-600/20 text-cyan-400' }}">
+                                {{ 'AI Animated' if scene.type == 'animated' else 'Ken Burns' }}
+                            </span>
+                            <span class="text-[10px] text-gray-600">{{ scene.get('start_sec', 0) }}s — {{ scene.get('end_sec', 0) }}s</span>
+                        </div>
+                        <p class="text-xs text-gray-400">{{ scene.get('narration_segment', scene.get('prompt_image', ''))[:120] }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Right: Stats -->
+        <div class="space-y-6">
+            <!-- Stats Summary -->
+            <div class="glass rounded-xl p-6">
+                <h3 class="text-sm font-bold text-white mb-4">Performance</h3>
+                {% if stats %}
+                {% set last = stats[-1] %}
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-gray-500">Views</span>
+                        <span class="text-lg font-bold text-white">{{ "{:,}".format(last.views) }}</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-gray-500">Likes</span>
+                        <span class="text-lg font-bold text-white">{{ "{:,}".format(last.likes) }}</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-gray-500">Comments</span>
+                        <span class="text-lg font-bold text-white">{{ "{:,}".format(last.comments) }}</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-gray-500">Watch Time</span>
+                        <span class="text-lg font-bold text-white">{{ "%.1f"|format(last.watch_time_hours or 0) }}h</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-gray-500">CTR</span>
+                        <span class="text-lg font-bold text-white">{{ "%.1f"|format(last.ctr or 0) }}%</span>
+                    </div>
+                </div>
+
+                <!-- Mini Chart -->
+                <div class="mt-6 border-t border-white/5 pt-4">
+                    <p class="text-[10px] text-gray-500 uppercase tracking-wider mb-3">Views over time</p>
+                    <div class="flex items-end gap-1 h-20">
+                        {% set max_views = stats|map(attribute='views')|max or 1 %}
+                        {% for s in stats[-14:] %}
+                        <div class="flex-1 bg-brand-500/40 rounded-t hover:bg-brand-500/60 transition-colors relative group"
+                             style="height: {{ (s.views / max_views * 100)|int }}%">
+                            <div class="absolute -top-6 left-1/2 -translate-x-1/2 bg-dark-600 text-white text-[9px] px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 whitespace-nowrap">{{ s.views }}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% else %}
+                <p class="text-gray-600 text-sm text-center py-8">
+                    {% if video.status == 'published' %}
+                    Stats will be collected automatically at 12:00 and 18:00
+                    {% else %}
+                    Publish the video first to start tracking stats
+                    {% endif %}
+                </p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function generateVideo(id) {
+        await apiPost(`/api/video/${id}/generate`);
+        showToast('Generation started');
+        setTimeout(() => location.reload(), 1000);
+    }
+    async function publishVideo(id) {
+        await apiPost(`/api/video/${id}/publish`);
+        showToast('Publishing...');
+        setTimeout(() => location.reload(), 1000);
+    }
+
+    // Poll generation progress if video is generating
+    {% if video.status == 'generating' %}
+    const stepOrder = ['script', 'images', 'animation', 'audio', 'subtitles', 'compose', 'done'];
+
+    async function pollProgress() {
+        try {
+            const resp = await fetch('/api/video/{{ video.id }}/progress');
+            const data = await resp.json();
+
+            if (data.step === 'done' || data.step === 'failed') {
+                setTimeout(() => location.reload(), 2000);
+                return;
+            }
+
+            const currentIdx = stepOrder.indexOf(data.step);
+            const detail = document.getElementById('progressDetail');
+            if (detail) detail.textContent = data.detail || data.step;
+
+            stepOrder.forEach((step, idx) => {
+                const el = document.getElementById(`step-${step}`);
+                if (!el) return;
+                const circle = el.querySelector('.step-circle');
+                const name = el.querySelector('.step-name');
+                const bar = el.querySelector('.step-bar');
+
+                if (idx < currentIdx) {
+                    // Completed
+                    circle.className = 'w-7 h-7 rounded-full bg-green-600 flex items-center justify-center text-[10px] font-bold text-white step-circle';
+                    circle.textContent = '✓';
+                    name.className = 'text-sm font-medium text-green-400 step-name';
+                    bar.style.width = '100%';
+                    bar.className = 'bg-green-600 h-1 rounded-full step-bar';
+                } else if (idx === currentIdx) {
+                    // Active
+                    circle.className = 'w-7 h-7 rounded-full bg-brand-500 animate-pulse flex items-center justify-center text-[10px] font-bold text-white step-circle';
+                    name.className = 'text-sm font-medium text-white step-name';
+                    bar.style.width = '50%';
+                    bar.className = 'bg-brand-500 h-1 rounded-full step-bar animate-pulse';
+                } else {
+                    // Pending
+                    circle.className = 'w-7 h-7 rounded-full border-2 border-gray-700 flex items-center justify-center text-[10px] font-bold text-gray-600 step-circle';
+                    name.className = 'text-sm font-medium text-gray-500 step-name';
+                    bar.style.width = '0%';
+                    bar.className = 'bg-gray-700 h-1 rounded-full step-bar';
+                }
+            });
+        } catch(e) {}
+    }
+
+    let lastProgressTime = Date.now();
+
+    async function pollImages() {
+        try {
+            const resp = await fetch('/api/video/{{ video.id }}/images');
+            const data = await resp.json();
+            const container = document.getElementById('imagePreview');
+            if (data.images && data.images.length > 0) {
+                container.innerHTML = data.images.map(img =>
+                    `<img src="/video-asset/{{ video.id }}/${img}" class="h-24 rounded border border-white/10" title="${img}">`
+                ).join('');
+            }
+        } catch(e) {}
+    }
+
+    const origPollProgress = pollProgress;
+    pollProgress = async function() {
+        await origPollProgress();
+        await pollImages();
+
+        // Stuck detection
+        try {
+            const resp = await fetch('/api/video/{{ video.id }}/progress');
+            const data = await resp.json();
+            if (data.step && data.step !== 'unknown') lastProgressTime = Date.now();
+            const stuckMin = (Date.now() - lastProgressTime) / 60000;
+            const warning = document.getElementById('stuckWarning');
+            if (warning) warning.className = stuckMin > 10 ? 'mt-3 bg-red-900/20 border border-red-500/30 rounded-lg p-3' : 'hidden mt-3';
+        } catch(e) {}
+    };
+
+    pollProgress();
+    setInterval(pollProgress, 5000);
+
+    async function resetVideo() {
+        await apiPost('/api/video/{{ video.id }}/reset');
+        showToast('Video reset to idea');
+        setTimeout(() => location.reload(), 1000);
+    }
+    {% endif %}
+    async function addStats() {
+        await apiPost('/api/video/{{ video.id }}/stats', {
+            views: parseInt(document.getElementById('stat_views').value) || 0,
+            likes: parseInt(document.getElementById('stat_likes').value) || 0,
+            comments: parseInt(document.getElementById('stat_comments').value) || 0,
+            ctr: parseFloat(document.getElementById('stat_ctr').value) || 0,
+        });
+        showToast('Stats saved');
+        setTimeout(() => location.reload(), 800);
+    }
+
+    // Feature 2: A/B title switch
+    async function switchTitle(videoId, newTitle) {
+        const result = await apiPost(`/api/video/${videoId}/switch-title`, { title: newTitle });
+        if (result.ok) {
+            showToast('Title updated!');
+            const display = document.getElementById('currentTitleDisplay');
+            if (display) display.textContent = result.title;
+        } else {
+            showToast(result.error || 'Error', 'error');
+        }
+    }
+
+    // Feature 3: Tweet generation
+    async function generateTweets(videoId) {
+        const btn = document.getElementById('tweetGenBtn');
+        if (btn) { btn.textContent = 'Generating...'; btn.disabled = true; }
+        try {
+            const result = await apiPost(`/api/video/${videoId}/generate-tweets`);
+            if (result.ok && result.tweets) {
+                const container = document.getElementById('tweetsContainer');
+                if (container) {
+                    container.innerHTML = result.tweets.map(tweet => `
+                        <div class="bg-dark-800 border border-white/5 rounded-lg p-4">
+                            <p class="text-sm text-gray-200 leading-relaxed">${tweet}</p>
+                            <div class="flex items-center justify-between mt-3">
+                                <span class="text-[10px] text-gray-600">${tweet.length} chars</span>
+                                <button onclick="copyTweet(this, ${JSON.stringify(tweet)})"
+                                        class="px-3 py-1 bg-dark-600 hover:bg-dark-500 text-gray-300 text-xs rounded-lg transition-colors border border-white/10">
+                                    Copy
+                                </button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+                showToast('Tweets generated!');
+            } else {
+                showToast(result.error || 'Error generating tweets', 'error');
+            }
+        } catch(e) {
+            showToast('Error: ' + e.message, 'error');
+        } finally {
+            if (btn) { btn.textContent = 'Regenerate'; btn.disabled = false; }
+        }
+    }
+
+    function copyTweet(btn, text) {
+        navigator.clipboard.writeText(text).then(() => {
+            const orig = btn.textContent;
+            btn.textContent = 'Copied!';
+            btn.classList.add('text-green-400');
+            setTimeout(() => { btn.textContent = orig; btn.classList.remove('text-green-400'); }, 2000);
+        });
+    }
+</script>
+{% endblock %}

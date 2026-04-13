@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}{{ channel.name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-8">
+        <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-xl flex items-center justify-center font-black text-2xl text-white" style="background: {{ channel.color_primary }}">{{ channel.name[0] }}</div>
+            <div>
+                <h1 class="text-2xl font-black text-white">{{ channel.name }}</h1>
+                <p class="text-gray-500 text-sm">{{ channel.niche }} &middot; {{ channel.language }}</p>
+            </div>
+        </div>
+        <div class="flex gap-2 items-center">
+            <!-- Auto Toggle -->
+            <button onclick="toggleAuto()" id="autoBtn"
+                class="px-4 py-2 text-sm font-medium rounded-lg transition-all border
+                {{ 'bg-green-600/20 border-green-500/30 text-green-400' if channel.auto_enabled else 'bg-dark-600 border-white/10 text-gray-500' }}">
+                <span id="autoIcon">{{ '⚡ AUTO ON' if channel.auto_enabled else '○ AUTO OFF' }}</span>
+            </button>
+            <a href="/channel/{{ channel.id }}/pipeline" class="px-4 py-2 bg-dark-600 hover:bg-dark-500 text-white text-sm font-medium rounded-lg transition-colors border border-white/10">Pipeline Editor</a>
+            <a href="/channel/{{ channel.id }}/edit" class="px-4 py-2 bg-dark-600 hover:bg-dark-500 text-white text-sm font-medium rounded-lg transition-colors border border-white/10">Settings</a>
+        </div>
+    </div>
+
+    <!-- Quick Stats -->
+    <div class="grid grid-cols-5 gap-3 mb-8">
+        <div class="stat-card rounded-lg p-4 border border-white/5 text-center">
+            <p class="text-2xl font-black text-white">{{ videos|length }}</p>
+            <p class="text-[10px] text-gray-500 uppercase">Total</p>
+        </div>
+        <div class="stat-card rounded-lg p-4 border border-white/5 text-center">
+            <p class="text-2xl font-black text-gray-500">{{ videos|selectattr('status','equalto','idea')|list|length }}</p>
+            <p class="text-[10px] text-gray-500 uppercase">Ideas</p>
+        </div>
+        <div class="stat-card rounded-lg p-4 border border-white/5 text-center">
+            <p class="text-2xl font-black text-yellow-400">{{ videos|selectattr('status','equalto','generating')|list|length }}</p>
+            <p class="text-[10px] text-gray-500 uppercase">Generating</p>
+        </div>
+        <div class="stat-card rounded-lg p-4 border border-white/5 text-center">
+            <p class="text-2xl font-black text-blue-400">{{ videos|selectattr('status','equalto','ready')|list|length }}</p>
+            <p class="text-[10px] text-gray-500 uppercase">Ready</p>
+        </div>
+        <div class="stat-card rounded-lg p-4 border border-white/5 text-center">
+            <p class="text-2xl font-black text-green-400">{{ videos|selectattr('status','equalto','published')|list|length }}</p>
+            <p class="text-[10px] text-gray-500 uppercase">Published</p>
+        </div>
+    </div>
+
+    <!-- Add Ideas -->
+    <div class="glass rounded-xl p-5 mb-6">
+        <div class="flex gap-3">
+            <form method="POST" action="/channel/{{ channel.id }}/video/new" class="flex-1 flex gap-3">
+                <input type="text" name="topic" placeholder="Enter a video topic idea..." class="flex-1 bg-dark-800 border border-white/10 rounded-lg px-4 py-2.5 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-brand-500 transition-colors">
+                <button type="submit" class="px-5 py-2.5 bg-brand-500 hover:bg-brand-400 text-white text-sm font-medium rounded-lg transition-colors whitespace-nowrap">Add Idea</button>
+            </form>
+            <button onclick="generateIdeas()" class="px-5 py-2.5 bg-dark-600 hover:bg-dark-500 text-white text-sm font-medium rounded-lg transition-colors border border-white/10 whitespace-nowrap" id="aiBtn">AI Generate 5 Ideas</button>
+        </div>
+    </div>
+
+    <!-- Videos Table -->
+    <div class="glass rounded-xl overflow-hidden">
+        <table class="w-full">
+            <thead>
+                <tr class="border-b border-white/5">
+                    <th class="text-left text-[10px] text-gray-500 uppercase tracking-wider px-5 py-3 w-8">#</th>
+                    <th class="text-left text-[10px] text-gray-500 uppercase tracking-wider px-5 py-3">Topic</th>
+                    <th class="text-left text-[10px] text-gray-500 uppercase tracking-wider px-5 py-3">Title</th>
+                    <th class="text-left text-[10px] text-gray-500 uppercase tracking-wider px-5 py-3">Status</th>
+                    <th class="text-left text-[10px] text-gray-500 uppercase tracking-wider px-5 py-3">Views</th>
+                    <th class="text-left text-[10px] text-gray-500 uppercase tracking-wider px-5 py-3">Date</th>
+                    <th class="text-right text-[10px] text-gray-500 uppercase tracking-wider px-5 py-3">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for v in videos %}
+                <tr class="border-b border-white/5 hover:bg-white/[0.02] transition-colors group">
+                    <td class="px-5 py-3 text-xs text-gray-600">{{ v.id }}</td>
+                    <td class="px-5 py-3">
+                        <a href="/video/{{ v.id }}" class="text-sm text-white hover:text-brand-400 transition-colors">{{ v.topic[:50] }}{% if v.topic|length > 50 %}...{% endif %}</a>
+                    </td>
+                    <td class="px-5 py-3 text-xs text-gray-500">{{ (v.title or '—')[:40] }}</td>
+                    <td class="px-5 py-3">
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase {{ v.status_badge }} text-white">{{ v.status }}</span>
+                    </td>
+                    <td class="px-5 py-3 text-xs text-gray-500">
+                        {% if v.latest_stats %}{{ v.latest_stats.views }}{% else %}—{% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-xs text-gray-600">{{ v.created_at.strftime('%b %d') }}</td>
+                    <td class="px-5 py-3 text-right opacity-0 group-hover:opacity-100 transition-opacity">
+                        {% if v.status == 'idea' %}
+                        <button onclick="generateVideo({{ v.id }})" class="text-xs px-3 py-1 bg-yellow-600/20 text-yellow-400 rounded hover:bg-yellow-600/30 transition-colors">Generate</button>
+                        {% elif v.status == 'ready' %}
+                        <button onclick="publishVideo({{ v.id }})" class="text-xs px-3 py-1 bg-green-600/20 text-green-400 rounded hover:bg-green-600/30 transition-colors">Publish</button>
+                        {% elif v.status == 'published' %}
+                        <a href="/video/{{ v.id }}" class="text-xs px-3 py-1 bg-blue-600/20 text-blue-400 rounded hover:bg-blue-600/30 transition-colors">Stats</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% if not videos %}
+        <div class="p-12 text-center text-gray-600">No videos yet. Add an idea or let AI generate some.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function generateIdeas() {
+        const btn = document.getElementById('aiBtn');
+        btn.textContent = 'Generating...';
+        btn.disabled = true;
+        try {
+            const resp = await apiPost('/api/channel/{{ channel.id }}/generate-ideas', {count: 5});
+            if (resp.ideas) {
+                showToast(`Generated ${resp.ideas.length} ideas`);
+                setTimeout(() => location.reload(), 800);
+            } else {
+                showToast(resp.error || 'Failed', 'error');
+            }
+        } catch(e) {
+            showToast('Error generating ideas', 'error');
+        }
+        btn.textContent = 'AI Generate 5 Ideas';
+        btn.disabled = false;
+    }
+
+    async function generateVideo(id) {
+        await apiPost(`/api/video/${id}/generate`);
+        showToast('Generation started');
+        setTimeout(() => location.reload(), 800);
+    }
+
+    async function publishVideo(id) {
+        await apiPost(`/api/video/${id}/publish`);
+        showToast('Published!');
+        setTimeout(() => location.reload(), 800);
+    }
+
+    async function toggleAuto() {
+        const resp = await apiPost('/api/channel/{{ channel.id }}/toggle-auto');
+        const btn = document.getElementById('autoBtn');
+        const icon = document.getElementById('autoIcon');
+        if (resp.auto_enabled) {
+            btn.className = 'px-4 py-2 text-sm font-medium rounded-lg transition-all border bg-green-600/20 border-green-500/30 text-green-400';
+            icon.textContent = '⚡ AUTO ON';
+            showToast(`${resp.channel} automation enabled — scheduler will generate at 22:00`);
+        } else {
+            btn.className = 'px-4 py-2 text-sm font-medium rounded-lg transition-all border bg-dark-600 border-white/10 text-gray-500';
+            icon.textContent = '○ AUTO OFF';
+            showToast(`${resp.channel} automation disabled`);
+        }
+    }
+</script>
+{% endblock %}

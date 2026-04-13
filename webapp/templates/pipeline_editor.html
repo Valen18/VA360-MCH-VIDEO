@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+{% block title %}Pipeline Editor — {{ channel.name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto">
+    <div class="flex items-center justify-between mb-8">
+        <div>
+            <h1 class="text-2xl font-black text-white">Pipeline Editor</h1>
+            <p class="text-sm text-gray-500">{{ channel.name }} &middot; Configure every step of the generation pipeline</p>
+        </div>
+        <a href="/channel/{{ channel.id }}" class="px-4 py-2 bg-dark-600 text-gray-400 text-sm rounded-lg border border-white/10 hover:bg-dark-500">&larr; Back</a>
+    </div>
+
+    <!-- Pipeline Flow -->
+    <div class="glass rounded-xl p-4 mb-6">
+        <div class="flex items-center gap-2 overflow-x-auto">
+            {% set steps = [
+                ('script', 'Script', 'LLM', 'text-yellow-400', 'bg-yellow-900/20'),
+                ('images', 'Images', 'Gemini', 'text-purple-400', 'bg-purple-900/20'),
+                ('animation', 'Animation', 'Wan2.2+KB', 'text-cyan-400', 'bg-cyan-900/20'),
+                ('voice', 'Voice', 'EdgeTTS', 'text-green-400', 'bg-green-900/20'),
+                ('subtitles', 'Subs', 'Whisper', 'text-blue-400', 'bg-blue-900/20'),
+                ('compose', 'Compose', 'MoviePy', 'text-red-400', 'bg-red-900/20'),
+            ] %}
+            {% for anchor, name, tech, color, bg in steps %}
+            <a href="#s-{{ anchor }}" class="flex-shrink-0 {{ bg }} rounded-lg p-3 border border-white/5 w-32 text-center hover:border-white/20 transition-colors">
+                <div class="text-xs font-bold {{ color }} uppercase">{{ name }}</div>
+                <div class="text-[10px] text-gray-500 mt-0.5">{{ tech }}</div>
+            </a>
+            {% if not loop.last %}
+            <svg class="w-4 h-4 text-gray-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+
+    <form method="POST" action="/channel/{{ channel.id }}/pipeline/save" class="space-y-5">
+        <div class="grid grid-cols-2 gap-5">
+            <!-- LEFT COLUMN -->
+            <div class="space-y-5">
+                <!-- 1. Script / LLM -->
+                <div id="s-script" class="glass rounded-xl p-5">
+                    <div class="flex items-center gap-2 mb-3">
+                        <div class="w-6 h-6 rounded bg-yellow-900/30 flex items-center justify-center text-yellow-400 text-[10px] font-bold">1</div>
+                        <h3 class="text-sm font-bold text-white">Script (LLM)</h3>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Ollama Model</label>
+                            <input type="text" name="llm_model" value="{{ channel.llm_model }}" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs focus:outline-none focus:border-brand-500">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Ollama URL</label>
+                            <input type="text" name="llm_base_url" value="{{ channel.llm_base_url }}" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs focus:outline-none focus:border-brand-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Images -->
+                <div id="s-images" class="glass rounded-xl p-5">
+                    <div class="flex items-center gap-2 mb-3">
+                        <div class="w-6 h-6 rounded bg-purple-900/30 flex items-center justify-center text-purple-400 text-[10px] font-bold">2</div>
+                        <h3 class="text-sm font-bold text-white">Images</h3>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Provider</label>
+                            <select name="image_provider" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                                <option value="gemini" {{ 'selected' if channel.image_provider == 'gemini' }}>Gemini</option>
+                                <option value="flux" {{ 'selected' if channel.image_provider == 'flux' }}>Flux</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Model</label>
+                            <input type="text" name="image_model" value="{{ channel.image_model }}" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Ratio</label>
+                            <select name="image_aspect_ratio" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                                <option value="9:16" {{ 'selected' if channel.image_aspect_ratio == '9:16' }}>9:16</option>
+                                <option value="16:9" {{ 'selected' if channel.image_aspect_ratio == '16:9' }}>16:9</option>
+                                <option value="1:1" {{ 'selected' if channel.image_aspect_ratio == '1:1' }}>1:1</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Animation -->
+                <div id="s-animation" class="glass rounded-xl p-5">
+                    <div class="flex items-center gap-2 mb-3">
+                        <div class="w-6 h-6 rounded bg-cyan-900/30 flex items-center justify-center text-cyan-400 text-[10px] font-bold">3</div>
+                        <h3 class="text-sm font-bold text-white">Animation</h3>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" name="animation_enabled" {{ 'checked' if channel.animation_enabled }} class="rounded bg-dark-800 border-white/20 text-brand-500">
+                            <span class="text-xs text-gray-300">AI Anim</span>
+                        </label>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Max %</label>
+                            <input type="number" name="animation_max_pct" value="{{ (channel.animation_max_pct * 100)|int }}" min="0" max="100" step="10" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Steps</label>
+                            <input type="number" name="animation_steps" value="{{ channel.animation_steps }}" min="10" max="50" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 6. Output -->
+                <div id="s-compose" class="glass rounded-xl p-5">
+                    <div class="flex items-center gap-2 mb-3">
+                        <div class="w-6 h-6 rounded bg-red-900/30 flex items-center justify-center text-red-400 text-[10px] font-bold">6</div>
+                        <h3 class="text-sm font-bold text-white">Output & Schedule</h3>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Duration (s)</label>
+                            <input type="number" name="video_duration_target" value="{{ channel.video_duration_target }}" min="15" max="180" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">FPS</label>
+                            <select name="video_fps" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                                <option value="24" {{ 'selected' if channel.video_fps == 24 }}>24</option>
+                                <option value="30" {{ 'selected' if channel.video_fps == 30 }}>30</option>
+                                <option value="60" {{ 'selected' if channel.video_fps == 60 }}>60</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Bitrate</label>
+                            <select name="video_bitrate" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                                <option value="6M" {{ 'selected' if channel.video_bitrate == '6M' }}>6M</option>
+                                <option value="8M" {{ 'selected' if channel.video_bitrate == '8M' }}>8M</option>
+                                <option value="10M" {{ 'selected' if channel.video_bitrate == '10M' }}>10M</option>
+                                <option value="15M" {{ 'selected' if channel.video_bitrate == '15M' }}>15M</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3 mt-3">
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Gen Start</label>
+                            <input type="time" name="schedule_start" value="{{ channel.schedule_start }}" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Gen End</label>
+                            <input type="time" name="schedule_end" value="{{ channel.schedule_end }}" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Timezone</label>
+                            <select name="schedule_timezone" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                                {% for tz in ['Europe/Madrid', 'America/New_York', 'America/Los_Angeles', 'UTC'] %}
+                                <option value="{{ tz }}" {{ 'selected' if channel.schedule_timezone == tz }}>{{ tz }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN -->
+            <div class="space-y-5">
+                <!-- 4. Voice -->
+                <div id="s-voice" class="glass rounded-xl p-5">
+                    <div class="flex items-center gap-2 mb-3">
+                        <div class="w-6 h-6 rounded bg-green-900/30 flex items-center justify-center text-green-400 text-[10px] font-bold">4</div>
+                        <h3 class="text-sm font-bold text-white">Voice & Music</h3>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Voice</label>
+                            <select name="tts_voice" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                                {% for val, label in [
+                                    ('en-US-BrianNeural', 'EN | Brian (Deep)'),
+                                    ('en-US-GuyNeural', 'EN | Guy (Grave)'),
+                                    ('en-GB-RyanNeural', 'EN | Ryan UK (Documentary)'),
+                                    ('en-US-EricNeural', 'EN | Eric (Dark)'),
+                                    ('en-US-RogerNeural', 'EN | Roger (Mature)'),
+                                    ('en-US-ChristopherNeural', 'EN | Christopher'),
+                                    ('es-ES-AlvaroNeural', 'ES | Alvaro (España)'),
+                                    ('es-AR-TomasNeural', 'ES | Tomas (Argentina)'),
+                                    ('es-CL-LorenzoNeural', 'ES | Lorenzo (Chile)'),
+                                    ('es-MX-JorgeNeural', 'ES | Jorge (México)'),
+                                    ('es-CO-GonzaloNeural', 'ES | Gonzalo (Colombia)'),
+                                    ('es-PE-AlexNeural', 'ES | Alex (Perú)'),
+                                    ('es-VE-SebastianNeural', 'ES | Sebastian (Venezuela)'),
+                                    ('es-CU-ManuelNeural', 'ES | Manuel (Cuba)'),
+                                    ('es-UY-MateoNeural', 'ES | Mateo (Uruguay)'),
+                                ] %}
+                                <option value="{{ val }}" {{ 'selected' if channel.tts_voice == val }}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Rate</label>
+                            <input type="text" name="tts_rate" value="{{ channel.tts_rate }}" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Pitch</label>
+                            <input type="text" name="tts_pitch" value="{{ channel.tts_pitch }}" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 mt-3">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" name="tts_use_ssml" {{ 'checked' if channel.tts_use_ssml }} class="rounded bg-dark-800 border-white/20 text-brand-500">
+                            <span class="text-xs text-gray-300">SSML dark mode</span>
+                        </label>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Music Style</label>
+                            <select name="music_style" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                                {% for s in ['dark_ambient', 'epic_cinematic', 'ambient_chill', 'horror', 'upbeat_tech', 'lo-fi'] %}
+                                <option value="{{ s }}" {{ 'selected' if channel.music_style == s }}>{{ s|replace('_',' ')|title }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <label class="block text-[10px] text-gray-400 mb-1">Music Volume</label>
+                        <input type="range" name="music_volume" value="{{ channel.music_volume }}" min="0" max="1" step="0.05" class="w-full" oninput="document.getElementById('mvol').textContent=Math.round(this.value*100)+'%'">
+                        <span class="text-[10px] text-gray-500" id="mvol">{{ (channel.music_volume * 100)|int }}%</span>
+                    </div>
+                </div>
+
+                <!-- 5. Subtitles -->
+                <div id="s-subtitles" class="glass rounded-xl p-5">
+                    <div class="flex items-center gap-2 mb-3">
+                        <div class="w-6 h-6 rounded bg-blue-900/30 flex items-center justify-center text-blue-400 text-[10px] font-bold">5</div>
+                        <h3 class="text-sm font-bold text-white">Subtitles</h3>
+                    </div>
+                    <div class="grid grid-cols-4 gap-3">
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Color</label>
+                            <input type="color" name="subtitle_color" value="{{ channel.subtitle_color }}" class="w-full h-8 bg-dark-800 border border-white/10 rounded cursor-pointer">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Stroke</label>
+                            <input type="color" name="subtitle_stroke_color" value="{{ channel.subtitle_stroke_color }}" class="w-full h-8 bg-dark-800 border border-white/10 rounded cursor-pointer">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Size</label>
+                            <input type="number" name="subtitle_size" value="{{ channel.subtitle_size }}" min="40" max="150" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Stroke W</label>
+                            <input type="number" name="subtitle_stroke_width" value="{{ channel.subtitle_stroke_width }}" min="0" max="10" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <label class="block text-[10px] text-gray-400 mb-1">Y Position</label>
+                        <input type="range" name="subtitle_position_y" value="{{ channel.subtitle_position_y }}" min="0.3" max="0.95" step="0.01" class="w-full" oninput="updatePrev()">
+                    </div>
+                    <div class="mt-3 flex items-center gap-4">
+                        <div class="bg-black rounded-lg flex-shrink-0" style="width:80px; aspect-ratio:9/16; position:relative; overflow:hidden;">
+                            <div id="prevText" style="position:absolute; left:50%; transform:translateX(-50%); font-weight:900; font-size:8px; color:{{ channel.subtitle_color }}; -webkit-text-stroke:1px {{ channel.subtitle_stroke_color }};" class="whitespace-nowrap">Preview</div>
+                        </div>
+                        <p class="text-[10px] text-gray-600">Live preview</p>
+                    </div>
+                </div>
+
+                <!-- Overlay -->
+                <div class="glass rounded-xl p-5">
+                    <div class="flex items-center gap-2 mb-3">
+                        <div class="w-6 h-6 rounded bg-pink-900/30 flex items-center justify-center text-pink-400 text-[10px] font-bold">+</div>
+                        <h3 class="text-sm font-bold text-white">Overlay</h3>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" name="overlay_enabled" {{ 'checked' if channel.overlay_enabled }} class="rounded bg-dark-800 border-white/20 text-brand-500">
+                            <span class="text-xs text-gray-300">Particles</span>
+                        </label>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Opacity</label>
+                            <input type="range" name="overlay_opacity" value="{{ channel.overlay_opacity }}" min="0" max="1" step="0.05" class="w-full">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-400 mb-1">Blend</label>
+                            <select name="overlay_blend" class="w-full bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                                {% for m in ['screen', 'multiply', 'overlay', 'add'] %}
+                                <option value="{{ m }}" {{ 'selected' if channel.overlay_blend == m }}>{{ m|title }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Assets -->
+                <div class="glass rounded-xl p-5">
+                    <h3 class="text-sm font-bold text-white mb-3">Assets</h3>
+                    {% if assets %}
+                    <div class="space-y-1 mb-3">
+                        {% for a in assets %}
+                        <div class="flex items-center gap-2 bg-dark-800 rounded px-3 py-1.5 border border-white/5 text-xs">
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-medium
+                                {{ 'bg-purple-600/20 text-purple-400' if a.type == 'shape' }}
+                                {{ 'bg-green-600/20 text-green-400' if a.type == 'music' }}
+                                {{ 'bg-blue-600/20 text-blue-400' if a.type == 'font' }}">{{ a.type }}</span>
+                            <span class="text-gray-300">{{ a.name }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    <p class="text-[10px] text-gray-600">Upload assets below after saving.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Save -->
+        <div class="flex gap-3">
+            <button type="submit" class="px-8 py-3 bg-brand-500 hover:bg-brand-400 text-white font-bold rounded-lg transition-colors text-sm">Save Pipeline</button>
+            <a href="/channel/{{ channel.id }}" class="px-6 py-3 bg-dark-600 hover:bg-dark-500 text-gray-400 rounded-lg transition-colors border border-white/10 text-sm">Cancel</a>
+        </div>
+    </form>
+
+    <!-- Upload form (separate) -->
+    <form method="POST" action="/channel/{{ channel.id }}/upload" enctype="multipart/form-data" class="glass rounded-xl p-4 mt-5">
+        <div class="flex gap-3">
+            <select name="asset_type" class="bg-dark-800 border border-white/10 rounded px-3 py-2 text-white text-xs">
+                <option value="shape">Overlay</option>
+                <option value="music">Music</option>
+                <option value="font">Font</option>
+            </select>
+            <input type="file" name="file" required class="flex-1 bg-dark-800 border border-white/10 rounded px-3 py-2 text-xs text-white file:mr-3 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-[10px] file:bg-brand-500 file:text-white">
+            <button type="submit" class="px-4 py-2 bg-brand-500 hover:bg-brand-400 text-white text-xs font-medium rounded">Upload</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function updatePrev() {
+        const el = document.getElementById('prevText');
+        const color = document.querySelector('[name=subtitle_color]').value;
+        const stroke = document.querySelector('[name=subtitle_stroke_color]').value;
+        const posY = document.querySelector('[name=subtitle_position_y]').value;
+        el.style.color = color;
+        el.style.webkitTextStroke = `1px ${stroke}`;
+        el.style.top = `${posY * 100}%`;
+    }
+    document.addEventListener('DOMContentLoaded', updatePrev);
+    document.querySelectorAll('[name=subtitle_color],[name=subtitle_stroke_color],[name=subtitle_position_y]').forEach(el => el.addEventListener('input', updatePrev));
+</script>
+{% endblock %}

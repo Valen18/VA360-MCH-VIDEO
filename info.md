@@ -1,0 +1,1 @@
+https://github.com/FujiwaraChoki/MoneyPrinterV2

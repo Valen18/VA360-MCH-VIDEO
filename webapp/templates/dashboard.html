@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto">
+    <!-- Header -->
+    <div class="mb-8">
+        <h1 class="text-3xl font-black text-white">Dashboard</h1>
+        <p class="text-gray-500 text-sm mt-1">Video pipeline overview</p>
+    </div>
+
+    <!-- Scheduler Status -->
+    <div class="glass rounded-xl p-5 mb-6" id="schedulerPanel">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-3 h-3 rounded-full {{ 'bg-green-500 animate-pulse' if scheduler.get('running') else 'bg-red-500' }}"></div>
+                <div>
+                    <span class="text-sm font-bold text-white">Scheduler: {{ 'Running' if scheduler.get('running') else 'Stopped' }}</span>
+                    {% if scheduler.get('mode') %}
+                    <span class="ml-3 px-2 py-0.5 rounded text-[10px] font-medium {{ 'bg-yellow-600/20 text-yellow-400' if scheduler.get('mode') == 'generating' else 'bg-green-600/20 text-green-400' }}">
+                        {{ scheduler.get('mode', '')|upper }}
+                    </span>
+                    {% endif %}
+                    {% if scheduler.get('window') %}
+                    <span class="ml-2 text-xs text-gray-500">{{ scheduler.get('window') }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="flex gap-4 text-xs">
+                <div class="text-center px-3 py-1 rounded {{ 'bg-yellow-600/20' if scheduler.get('generating_now', 0) > 0 else '' }}">
+                    <span class="text-lg font-bold text-yellow-400">{{ scheduler.get('generating_now', 0) }}</span>
+                    <p class="text-gray-500">Generating</p>
+                </div>
+                <div class="text-center px-3 py-1 rounded {{ 'bg-purple-600/20 animate-pulse' if scheduler.get('publishing_now', 0) > 0 else '' }}">
+                    <span class="text-lg font-bold text-purple-400">{{ scheduler.get('publishing_now', 0) }}</span>
+                    <p class="text-gray-500">Publishing</p>
+                </div>
+                <div class="text-center px-3 py-1">
+                    <span class="text-lg font-bold text-blue-400">{{ scheduler.get('ready_to_publish', 0) }}</span>
+                    <p class="text-gray-500">Ready</p>
+                </div>
+                <div class="text-center px-3 py-1">
+                    <span class="text-lg font-bold text-gray-400">{{ scheduler.get('ideas_queued', 0) }}</span>
+                    <p class="text-gray-500">Ideas</p>
+                </div>
+                <div class="text-center px-3 py-1">
+                    <span class="text-lg font-bold text-green-400">{{ scheduler.get('published_today', 0) }}</span>
+                    <p class="text-gray-500">Today</p>
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center gap-4 mt-2">
+            {% if scheduler.get('last_action') %}
+            <p class="text-[10px] text-gray-600">Last: {{ scheduler.get('last_action') }}</p>
+            {% endif %}
+            <p class="text-[10px] text-brand-400 font-medium" id="nextPublish" {{ 'style=display:none' if not scheduler.get('next_publish_in') }}>Next publish in: {{ scheduler.get('next_publish_in', '') }}</p>
+        </div>
+        {% if not scheduler.get('running') %}
+        <p class="text-xs text-red-400 mt-2">Scheduler is not running. Start it with: <code class="bg-dark-800 px-2 py-0.5 rounded">python scheduler.py</code></p>
+        {% endif %}
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="grid grid-cols-4 gap-4 mb-8">
+        <div class="stat-card rounded-xl p-5 border border-white/5">
+            <p class="text-[11px] text-gray-500 uppercase tracking-wider">Total Videos</p>
+            <p class="text-3xl font-black text-white mt-1">{{ total_videos }}</p>
+        </div>
+        <div class="stat-card rounded-xl p-5 border border-white/5">
+            <p class="text-[11px] text-gray-500 uppercase tracking-wider">Published</p>
+            <p class="text-3xl font-black text-green-400 mt-1">{{ published }}</p>
+        </div>
+        <div class="stat-card rounded-xl p-5 border border-white/5">
+            <p class="text-[11px] text-gray-500 uppercase tracking-wider">Ready</p>
+            <p class="text-3xl font-black text-blue-400 mt-1">{{ ready }}</p>
+        </div>
+        <div class="stat-card rounded-xl p-5 border border-white/5">
+            <p class="text-[11px] text-gray-500 uppercase tracking-wider">Generating</p>
+            <p class="text-3xl font-black text-yellow-400 mt-1">{{ generating }}</p>
+        </div>
+    </div>
+
+    <!-- Channels -->
+    <div class="mb-8">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-bold text-white">Channels</h2>
+            <a href="/channel/new" class="px-4 py-2 bg-brand-500 hover:bg-brand-400 text-white text-sm font-medium rounded-lg transition-colors">+ New Channel</a>
+        </div>
+        {% if channels %}
+        <div class="grid grid-cols-3 gap-4">
+            {% for ch in channels %}
+            <a href="/channel/{{ ch.id }}" class="glass rounded-xl p-5 card-hover block">
+                <div class="flex items-center gap-4 mb-4">
+                    <div class="w-12 h-12 rounded-xl flex items-center justify-center font-black text-xl text-white" style="background: {{ ch.color_primary }}">{{ ch.name[0] }}</div>
+                    <div>
+                        <h3 class="font-bold text-white">{{ ch.name }}</h3>
+                        <p class="text-xs text-gray-500">{{ ch.niche or 'No niche set' }}</p>
+                    </div>
+                </div>
+                <div class="flex gap-4 text-xs">
+                    <span class="text-gray-500">{{ ch.video_count }} videos</span>
+                    <span class="text-green-500">{{ ch.published_count }} published</span>
+                    <span class="text-gray-600">{{ ch.language }}</span>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="glass rounded-xl p-12 text-center">
+            <p class="text-gray-500 mb-4">No channels yet</p>
+            <a href="/channel/new" class="px-6 py-3 bg-brand-500 hover:bg-brand-400 text-white text-sm font-medium rounded-lg transition-colors">Create your first channel</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Active Now -->
+    {% if active_videos %}
+    <div class="mb-8">
+        <h2 class="text-lg font-bold text-white mb-4">Active Now</h2>
+        <div class="grid grid-cols-2 gap-3">
+            {% for v in active_videos %}
+            <a href="/video/{{ v.id }}" class="glass rounded-xl p-4 card-hover block border-l-4 {{ 'border-yellow-500' if v.status == 'generating' else 'border-purple-500' if v.status == 'publishing' else 'border-blue-500' }}">
+                <div class="flex items-center gap-3">
+                    <div class="flex-shrink-0">
+                        <span class="px-2 py-1 rounded-full text-[10px] font-bold uppercase {{ v.status_badge }} text-white">{{ v.status }}</span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm text-white truncate">{{ v.topic[:50] }}</p>
+                        <p class="text-[10px] text-gray-500">{{ v.channel.name }} &middot; started {{ v.created_at.strftime('%H:%M') }}</p>
+                    </div>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Activity Log -->
+    <div class="glass rounded-xl p-5 mb-8">
+        <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-white">Activity Log</h2>
+            <span class="text-[10px] text-gray-600" id="logRefresh">auto-refresh 10s</span>
+        </div>
+        <div class="bg-dark-900 rounded-lg p-3 max-h-48 overflow-y-auto font-mono text-xs" id="logContainer">
+            {% for entry in scheduler.get('logs', []) | reverse %}
+            <div class="flex gap-2 py-0.5 {{ 'text-red-400' if entry.level == 'error' else 'text-green-400' if entry.level == 'success' else 'text-cyan-400' if entry.level == 'step' else 'text-gray-500' }}">
+                <span class="text-gray-600 flex-shrink-0">{{ entry.time }}</span>
+                {% if entry.channel %}<span class="text-gray-500 flex-shrink-0">[{{ entry.channel[:15] }}]</span>{% endif %}
+                <span>{{ entry.message[:100] }}</span>
+            </div>
+            {% endfor %}
+            {% if not scheduler.get('logs') %}
+            <div class="text-gray-600 text-center py-4">No activity yet. Scheduler will log actions here.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Recent Videos -->
+    {% if recent_videos %}
+    <div>
+        <h2 class="text-lg font-bold text-white mb-4">Recent Videos</h2>
+        <div class="glass rounded-xl overflow-hidden">
+            <table class="w-full">
+                <thead>
+                    <tr class="border-b border-white/5">
+                        <th class="text-left text-[10px] text-gray-500 uppercase tracking-wider px-5 py-3">Topic</th>
+                        <th class="text-left text-[10px] text-gray-500 uppercase tracking-wider px-5 py-3">Channel</th>
+                        <th class="text-left text-[10px] text-gray-500 uppercase tracking-wider px-5 py-3">Status</th>
+                        <th class="text-left text-[10px] text-gray-500 uppercase tracking-wider px-5 py-3">Created</th>
+                        <th class="text-right text-[10px] text-gray-500 uppercase tracking-wider px-5 py-3">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in recent_videos %}
+                    <tr class="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
+                        <td class="px-5 py-3">
+                            <a href="/video/{{ v.id }}" class="text-sm text-white hover:text-brand-400 transition-colors">{{ v.topic[:60] }}{% if v.topic|length > 60 %}...{% endif %}</a>
+                        </td>
+                        <td class="px-5 py-3 text-sm text-gray-500">{{ v.channel.name }}</td>
+                        <td class="px-5 py-3">
+                            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase {{ v.status_badge }} text-white">{{ v.status }}</span>
+                        </td>
+                        <td class="px-5 py-3 text-xs text-gray-600">{{ v.created_at.strftime('%b %d, %H:%M') }}</td>
+                        <td class="px-5 py-3 text-right">
+                            {% if v.status == 'idea' %}
+                            <button onclick="generateVideo({{ v.id }})" class="text-xs text-yellow-500 hover:text-yellow-400">Generate</button>
+                            {% elif v.status == 'ready' %}
+                            <button onclick="publishVideo({{ v.id }})" class="text-xs text-green-500 hover:text-green-400">Publish</button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function generateVideo(id) {
+        const resp = await apiPost(`/api/video/${id}/generate`);
+        showToast('Video generation started');
+        setTimeout(() => location.reload(), 1000);
+    }
+    async function publishVideo(id) {
+        const resp = await apiPost(`/api/video/${id}/publish`);
+        showToast('Video published!');
+        setTimeout(() => location.reload(), 1000);
+    }
+
+    // Auto-refresh every 10s
+    setInterval(async () => {
+        try {
+            const resp = await fetch('/api/scheduler-status');
+            const data = await resp.json();
+
+            // Update dot
+            const dot = document.querySelector('#schedulerPanel .rounded-full');
+            if (dot) dot.className = `w-3 h-3 rounded-full ${data.running ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`;
+
+            // Calculate next publish countdown from logs (client-side)
+            const npEl = document.getElementById('nextPublish');
+            if (npEl && data.logs) {
+                let found = false;
+                for (let i = data.logs.length - 1; i >= 0; i--) {
+                    if (data.logs[i].message && data.logs[i].message.includes('Published:') && data.logs[i].level === 'success') {
+                        const parts = data.logs[i].time.split(':').map(Number);
+                        const now = new Date();
+                        const lastPub = new Date(now);
+                        lastPub.setHours(parts[0], parts[1], parts[2], 0);
+                        const nextPub = new Date(lastPub.getTime() + 30 * 60 * 1000);
+                        const remaining = Math.floor((nextPub - now) / 1000);
+                        if (remaining > 0) {
+                            npEl.textContent = `Next publish in: ${Math.floor(remaining/60)}m ${remaining%60}s`;
+                        } else {
+                            npEl.textContent = 'Next publish: imminent';
+                        }
+                        npEl.style.display = '';
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) npEl.style.display = 'none';
+            }
+
+            // Update log
+            const container = document.getElementById('logContainer');
+            if (data.logs && data.logs.length > 0) {
+                const colors = {error: 'text-red-400', success: 'text-green-400', step: 'text-cyan-400', info: 'text-gray-500'};
+                container.innerHTML = data.logs.reverse().map(e =>
+                    `<div class="flex gap-2 py-0.5 ${colors[e.level] || 'text-gray-500'}">` +
+                    `<span class="text-gray-600 flex-shrink-0">${e.time}</span>` +
+                    (e.channel ? `<span class="text-gray-500 flex-shrink-0">[${e.channel.slice(0,15)}]</span>` : '') +
+                    `<span>${e.message.slice(0,100)}</span></div>`
+                ).join('');
+            }
+        } catch(e) {}
+    }, 10000);
+</script>
+{% endblock %}

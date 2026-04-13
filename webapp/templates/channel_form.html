@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if channel else 'New' }} Channel{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <h1 class="text-2xl font-black text-white mb-8">{{ 'Edit' if channel else 'New' }} Channel</h1>
+
+    <form method="POST" class="space-y-6">
+        <!-- Basic Info -->
+        <div class="glass rounded-xl p-6">
+            <h3 class="text-xs text-gray-500 uppercase tracking-widest mb-4">Channel Info</h3>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">Channel Name</label>
+                    <input type="text" name="name" value="{{ channel.name if channel else '' }}" required class="w-full bg-dark-800 border border-white/10 rounded-lg px-4 py-2.5 text-white text-sm focus:outline-none focus:border-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">Language</label>
+                    <select name="language" class="w-full bg-dark-800 border border-white/10 rounded-lg px-4 py-2.5 text-white text-sm">
+                        {% for lang in ['English', 'Spanish', 'Portuguese', 'French', 'German', 'Italian'] %}
+                        <option value="{{ lang }}" {{ 'selected' if channel and channel.language == lang }}>{{ lang }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-xs text-gray-400 mb-1">Niche / Topic</label>
+                    <input type="text" name="niche" value="{{ channel.niche if channel else '' }}" placeholder="e.g. dark psychology and scary facts" class="w-full bg-dark-800 border border-white/10 rounded-lg px-4 py-2.5 text-white text-sm focus:outline-none focus:border-brand-500">
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-xs text-gray-400 mb-1">Tagline</label>
+                    <input type="text" name="tagline" value="{{ channel.tagline if channel else '' }}" placeholder="e.g. The truth is darker than you think" class="w-full bg-dark-800 border border-white/10 rounded-lg px-4 py-2.5 text-white text-sm focus:outline-none focus:border-brand-500">
+                </div>
+            </div>
+        </div>
+
+        {% if channel %}
+        <!-- Branding -->
+        <div class="glass rounded-xl p-6">
+            <h3 class="text-xs text-gray-500 uppercase tracking-widest mb-4">Branding & YouTube</h3>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">Primary Color</label>
+                    <input type="color" name="color_primary" value="{{ channel.color_primary }}" class="w-full h-10 bg-dark-800 border border-white/10 rounded-lg cursor-pointer">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">Accent Color</label>
+                    <input type="color" name="color_accent" value="{{ channel.color_accent }}" class="w-full h-10 bg-dark-800 border border-white/10 rounded-lg cursor-pointer">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">YouTube Channel Name</label>
+                    <input type="text" name="youtube_channel_name" value="{{ channel.youtube_channel_name }}" placeholder="Exact name in YouTube switcher" class="w-full bg-dark-800 border border-white/10 rounded-lg px-4 py-2.5 text-white text-sm focus:outline-none focus:border-brand-500">
+                    <p class="text-[10px] text-gray-600 mt-1">Must match exactly the name in YouTube account switcher</p>
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">Publish Visibility</label>
+                    <select name="publish_visibility" class="w-full bg-dark-800 border border-white/10 rounded-lg px-4 py-2.5 text-white text-sm">
+                        <option value="public" {{ 'selected' if channel.publish_visibility == 'public' }}>Public</option>
+                        <option value="unlisted" {{ 'selected' if channel.publish_visibility == 'unlisted' }}>Unlisted</option>
+                        <option value="private" {{ 'selected' if channel.publish_visibility == 'private' }}>Private</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">Firefox Profile Path</label>
+                    <input type="text" name="firefox_profile" value="{{ channel.firefox_profile }}" class="w-full bg-dark-800 border border-white/10 rounded-lg px-4 py-2.5 text-white text-sm focus:outline-none focus:border-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">YouTube Channel ID (optional)</label>
+                    <input type="text" name="youtube_channel_id" value="{{ channel.youtube_channel_id }}" placeholder="UCxxxxxxx" class="w-full bg-dark-800 border border-white/10 rounded-lg px-4 py-2.5 text-white text-sm focus:outline-none focus:border-brand-500">
+                </div>
+            </div>
+        </div>
+
+        <!-- System Prompt -->
+        <div class="glass rounded-xl p-6">
+            <h3 class="text-xs text-gray-500 uppercase tracking-widest mb-2">Script System Prompt</h3>
+            <p class="text-[10px] text-gray-600 mb-3">Instrucciones para el LLM al generar guiones. Define tono, estilo y personalidad. Vacío = prompt por defecto.</p>
+            <textarea name="system_prompt" rows="6" placeholder="You are a scriptwriter for a YouTube Shorts channel about {{ channel.niche }}. Your tone is cold, factual, and unsettling. Use short punchy sentences. Always start with a hook that creates a curiosity gap. End with a thought-provoking statement." class="w-full bg-dark-800 border border-white/10 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:border-brand-500 resize-y font-mono leading-relaxed">{{ channel.system_prompt or '' }}</textarea>
+            <details class="mt-2">
+                <summary class="text-[10px] text-gray-600 cursor-pointer hover:text-gray-400">Ver prompt por defecto (se usa si dejas vacío)</summary>
+                <pre class="mt-2 bg-dark-900 rounded-lg p-3 text-[10px] text-gray-500 overflow-x-auto whitespace-pre-wrap">You are a scriptwriter for a YouTube Shorts channel about {{ channel.niche }}.
+Generate a structured JSON script for a short video about the given topic.
+
+Requirements:
+- Language: {{ channel.language }}
+- Target duration: {{ channel.video_duration_target }} seconds
+- 4-6 scenes total, each 5-12 seconds
+- Narration must be punchy, dramatic, hook immediately
+- NO greetings, NO "welcome to", straight into content
+- First scene = strong hook
+- Last scene = leave viewer thinking
+
+Scene types:
+- "animated" = AI video animation (only for: hook, action, closing)
+- "static_kenburns" = Ken Burns zoom/pan (for: descriptions, facts, data)
+- Maximum 40% animated scenes
+
+Returns JSON with: title, description, duration_seconds, audio.narration_text, scenes[]</pre>
+            </details>
+        </div>
+        {% endif %}
+
+        <div class="flex gap-3">
+            <button type="submit" class="px-6 py-3 bg-brand-500 hover:bg-brand-400 text-white font-medium rounded-lg transition-colors">{{ 'Save Changes' if channel else 'Create Channel' }}</button>
+            <a href="{{ url_for('channel_detail', channel_id=channel.id) if channel else '/' }}" class="px-6 py-3 bg-dark-600 hover:bg-dark-500 text-gray-400 font-medium rounded-lg transition-colors border border-white/10">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
